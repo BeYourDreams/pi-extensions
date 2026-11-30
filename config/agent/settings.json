@@ -2,13 +2,12 @@
   "defaultModel": "1",
   "defaultProvider": "1",
   "defaultThinkingLevel": "low",
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.7.0",
   "theme": "light/dark",
   "quietStartup": true,
   "tuiMode": "fullscreen",
   "defaultProjectTrust": "always",
   "collapseChangelog": true,
-  "showCacheMissNotices": true,
   "markdown": {
     "mermaid": "streaming"
   },
@@ -73,5 +72,11 @@
     "{\"source\":\"npm:@bacnh85/pi-checkpoint\",\"scope\":\"user\"}": "0.1.9",
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.46.0",
     "{\"source\":\"git:github.com/BeYourDreams/pi-one-ui\",\"scope\":\"user\"}": "0.9.2"
+  },
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
   }
 }
