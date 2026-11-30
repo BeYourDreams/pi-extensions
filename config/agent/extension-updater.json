@@ -1,0 +1,5 @@
+{
+  "checkIntervalMinutes": 10,
+  "piBin": "D:/Agent/pi/pi.exe",
+  "postUpdateScript": "D:/AI/pi插件安装清单/fix-pi-one-ui-theme.mjs"
+}

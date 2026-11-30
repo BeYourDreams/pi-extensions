@@ -1,3 +1,15 @@
+## 2026-11-30 自动更新间隔 6h/12h → 10 分钟
+
+- 两个配置的 `checkIntervalHours` 改名 `checkIntervalMinutes`，值统一 10；代码默认值同步为 10 分钟。启动节流也从 5 分钟改为 10 分钟，与更新间隔一致：新会话每 10 分钟最多触发一次检查/更新。
+- print 模式会话替换会让 `pi.exec` 抛 stale，插件更新回退到 `child_process.execFile`，实测 `pi --no-session -p ok` 后状态文件正常前移。
+
+## 2026-11-30 技能与插件改为启动自动更新
+
+- `extensions/skill-updater.ts`：启动钩子不再只做 checkOnly 提示，改为后台 `update(false)`（技能按既有 6h 间隔，有变化才提示）＋ `autoUpdateExtensions()`（`pi update --extensions`，按新配置 12h 间隔，升级后自动重跑 `fix-pi-one-ui-theme.mjs`，提示 `/reload` 生效）。两者不 await、不阻塞 session_start；共享 5 分钟启动节流，手动 `/skill-update` 不变。
+- 新配置 `config/agent/extension-updater.json`（canonical）→ `~/.pi/agent/extension-updater.json`：`piBin` 指向 `D:/Agent/pi/pi.exe`、`postUpdateScript` 指向仓库的主题补丁脚本；状态写在 `~/.pi/agent/extension-updater-state.json`。
+- `skill-updater.check.mjs` 改成断言自动更新（含插件命令与补丁调用、状态写入、五分钟节流、镜像回退、并发、手动不限）；跑通。
+- `readme.md` §1.2/§2.3、`docs/体检排障.md` 同步；两个 install 脚本 `--check` exit 0。
+
 ## 2026-11-27 codemode：inlineBudget 0→1000（恢复默认工具签名内联）
 
 - 用户级 `~/.pi/agent/settings.json` 与仓库 canonical `config/agent/settings.json`：`codemode.inlineBudget` `0 → 1000`（`mode: "only"` 不变）。

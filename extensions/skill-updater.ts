@@ -1,5 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -8,17 +10,20 @@ import path from "node:path";
 const ROOT = path.join(homedir(), ".pi", "agent");
 const CONFIG = path.join(ROOT, "skill-updater.json");
 const STATE = path.join(ROOT, "skill-updater-state.json");
+const EXT_CONFIG = path.join(ROOT, "extension-updater.json");
+const EXT_STATE = path.join(ROOT, "extension-updater-state.json");
 const CACHE = path.join(ROOT, "skill-updater-cache");
 const BACKUPS = path.join(ROOT, "skill-updater-backups");
 const STARTUP_STAMP = path.join(ROOT, "skill-updater-check-stamp");
-const STARTUP_INTERVAL_MS = 5 * 60_000;
+const STARTUP_INTERVAL_MS = 10 * 60_000;
 
 type Item = { from: string; to: string };
 type Repo = { repo: string; branch?: string; mode?: "sync" | "adopt"; items: Item[] };
-type Config = { checkIntervalHours?: number; gitRoots?: string[]; repos: Repo[] };
+type Config = { checkIntervalMinutes?: number; gitRoots?: string[]; repos: Repo[] };
 type Rec = { hash: string | null; ref: string };
 type State = { lastCheck: number; repos: Record<string, { ref: string }>; skills: Record<string, Rec> };
 type Result = { updated: string[]; skipped: string[]; errors: string[] };
+type ExtConfig = { checkIntervalMinutes?: number; piBin: string; postUpdateScript?: string };
 
 const resolve = (p: string) => p.startsWith("~") ? path.join(homedir(), p.slice(1).replace(/^[\/]/, "")) : p;
 
@@ -105,7 +110,7 @@ async function runUpdate(pi: ExtensionAPI, force: boolean, checkOnly = false, fo
   const cfg = await readJson<Config>(CONFIG);
   if (!cfg) { result.errors.push("缺少配置文件 " + CONFIG); return result; }
   const state = await readJson<State>(STATE) ?? { lastCheck: 0, repos: {}, skills: {} };
-  if (!force && !checkOnly && state.lastCheck && Date.now() - state.lastCheck < (cfg.checkIntervalHours ?? 6) * 3600_000) return result;
+  if (!force && !checkOnly && state.lastCheck && Date.now() - state.lastCheck < (cfg.checkIntervalMinutes ?? 10) * 60_000) return result;
 
   await mkdir(CACHE, { recursive: true });
   // 远端 ref 一次性并发取回：串行 5 个仓库会叠加镜像延迟；失败逐个记账，不拖垮其他仓库。
@@ -221,6 +226,33 @@ function format(r: Result, checkOnly = false): string {
   return parts.length ? parts.join(" | ") : "技能均为最新";
 }
 
+const runFile = promisify(execFile);
+/** pi.exec 在 print 模式会话替换后会抛 stale；回退到子进程，避免自动更新静默失效。 */
+async function execPi(pi: ExtensionAPI, cmd: string, args: string[], timeout: number) {
+  try { return await pi.exec(cmd, args, { timeout }); }
+  catch (err) {
+    if (!/stale after session/i.test(String(err))) throw err;
+    const r = await runFile(cmd, args, { timeout, windowsHide: true });
+    return { code: 0, stdout: r.stdout, stderr: r.stderr, killed: false };
+  }
+}
+
+/** 插件自动更新：升级后重跑主题补丁（pi update 会覆盖它），间隔由配置控制。 */
+async function autoUpdateExtensions(pi: ExtensionAPI): Promise<string> {
+  const cfg = await readJson<ExtConfig>(EXT_CONFIG);
+  if (!cfg?.piBin) return "";
+  const state = await readJson<{ lastCheck: number }>(EXT_STATE) ?? { lastCheck: 0 };
+  if (state.lastCheck && Date.now() - state.lastCheck < (cfg.checkIntervalMinutes ?? 10) * 60_000) return "";
+  const r = await execPi(pi, cfg.piBin, ["update", "--extensions"], 10 * 60_000);
+  if (r.killed || r.code !== 0) throw new Error((r.stderr || r.stdout).slice(0, 200) || "exit " + r.code);
+  if (cfg.postUpdateScript) {
+    const patch = await execPi(pi, "node", [cfg.postUpdateScript], 60_000);
+    if (patch.code !== 0) throw new Error("补丁重跑失败: " + (patch.stderr || patch.stdout).slice(0, 200));
+  }
+  await saveJson(EXT_STATE, { lastCheck: Date.now() });
+  return /already up to date/i.test(r.stdout + r.stderr) ? "已是最新" : "已更新（/reload 生效）";
+}
+
 export default function (pi: ExtensionAPI) {
   let running: Promise<Result> | undefined;
   const update = (force: boolean, forceLocal = false) => {
@@ -241,10 +273,13 @@ export default function (pi: ExtensionAPI) {
     const tell = (msg: string, level: "info" | "warning") => {
       try { notify?.(msg, level); } catch { /* 会话已替换，丢弃提示 */ }
     };
-    // 远端检查不 await，否则 git ls-remote 会卡住 session_start
-    void runUpdate(pi, false, true).then((r) => {
-      tell("技能检查: " + format(r, true) + "。如需更新运行 /skill-update", "info");
-    }).catch((err: Error) => tell("技能更新检查失败: " + err.message, "warning"));
+    // 自动更新不 await，否则 git/npm 会卡住 session_start
+    void update(false).then((r) => {
+      if (r.updated.length || r.skipped.length || r.errors.length) tell("技能自动更新: " + format(r), "info");
+    }).catch((err: Error) => tell("技能自动更新失败: " + err.message, "warning"));
+    void autoUpdateExtensions(pi).then((msg) => {
+      if (msg) tell("插件自动更新: " + msg, "info");
+    }).catch((err: Error) => tell("插件自动更新失败: " + err.message, "warning"));
   });
   pi.registerCommand("skill-update", {
     description: "立即更新所有技能；--force 备份并丢弃 git 技能的本地修改后更新（插件标记的懒加载行会自动补回）",

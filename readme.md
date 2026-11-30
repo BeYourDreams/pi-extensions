@@ -68,10 +68,10 @@ execSync("pi list",{encoding:"utf8"}).split("\n").filter(l=>/^  \S/.test(l)).map
 |---|---|
 | `pi-pet-autostart.ts` | 让 `pi-dsh-pet` **默认常驻且整机只留一只**：TUI 会话一开就派发 `/pet`，已有宠物窗就复用不新开，跨会话/多开 pi 也只一只。不注册工具，只挂 `session_start` + `/pet-auto` 开关。配置见 [配置 §3.3](./docs/配置.md) |
 | `pi-skills-lazy.ts` | 会话启动时自愈技能懒加载标记：扫描 `~/.pi/agent/skills/*/SKILL.md` 与 `~/.pi/skills/*/SKILL.md`，缺 `disable-model-invocation: true` 就自动补回（幂等）。不注册工具；手工更新脚本仍建议末尾跑 `node mark-skills-lazy.mjs`（§1.4） |
-| `skill-updater.ts` | 启动检查并发取回所有远端 ref，时间戳 `~/.pi/agent/skill-updater-check-stamp` 全局共享、5 分钟内只查一次（手动 `/skill-update` 不限）；远端 git 在本插件内走 `ghfast.top` 加速源，失败回退直连（不写全局 git config） |
+| `skill-updater.ts` | 启动自动更新技能与插件：并发取回所有远端 ref（时间戳 `~/.pi/agent/skill-updater-check-stamp` 全局共享、10 分钟内只跑一次），技能按 `skill-updater.json` 的 `checkIntervalMinutes=10` 更新、插件走 `pi update --extensions` 按 `extension-updater.json` 的 10 分钟间隔并自动重跑主题补丁；手动 `/skill-update` 不限间隔。远端 git 走 `ghfast.top` 加速源，失败回退直连（不写全局 git config） |
 
 > 同步是双向的：仓库删掉的本地扩展要跑 `node install-local-extensions.mjs --prune` 才能从用户目录清掉，否则残留副本仍然被加载（`--check` 会把孤儿报 `[orphan]` 并 exit 1）。
-> `/skill-update` 只在交互 TUI 有效：`pi -p "/skill-update"` 不执行命令（print 模式吞 slash 命令、exit 0 无输出）。体检启动钩子：临时把配置 `checkIntervalHours` 设 0 起一次会话，看 `~/.pi/agent/skill-updater-state.json` 的 `lastCheck` 是否前移，再改回。
+> `/skill-update` 只在交互 TUI 有效：`pi -p "/skill-update"` 不执行命令（print 模式吞 slash 命令、exit 0 无输出）。体检启动钩子：`node skill-updater.check.mjs`；或临时把 `checkIntervalMinutes` 设 0 起一次会话，看 `~/.pi/agent/skill-updater-state.json` 与 `~/.pi/agent/extension-updater-state.json` 的 `lastCheck` 是否前移，再改回。
 
 ### 1.3 Skills（可选，非扩展）
 
@@ -206,6 +206,8 @@ pi update --extensions        # 只升扩展，不动 pi 本体（--all 会连 p
 # 升完先看谁动了（fork 与 major 变更最容易出兼容问题）
 pi list                                # 升完核一遍实际版本
 ```
+
+**已改为启动自动升级**：技能与插件都按 10 分钟间隔自动跑（启动节流同为 10 分钟）；插件升级后自动重跑 `fix-pi-one-ui-theme.mjs`，手动 `pi update --extensions` 仍可用。
 
 **升级禁用 `pi install`**：对已装包会命中 npm 缓存、不升版本。升级一律走 `pi update --extensions`（不带版本号 = 取各包 npm 最新）。升级后跑 [体检与排障](./docs/体检排障.md)。本地 fork `vendor/pi-reflag` 不走 `pi update`；要合上游按 [UPSTREAM.md](./vendor/pi-reflag/UPSTREAM.md) 重放补丁并跑 `check-find.mjs`。
 

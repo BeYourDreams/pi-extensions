@@ -1,5 +1,5 @@
 {
-  "checkIntervalHours": 6,
+  "checkIntervalMinutes": 10,
   "gitRoots": [
     "~/.pi/agent/skills",
     "~/.pi/skills"
