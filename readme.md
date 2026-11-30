@@ -48,7 +48,7 @@ execSync("pi list",{encoding:"utf8"}).split("\n").filter(l=>/^  \S/.test(l)).map
 
 | 包 | 作用 | 装完要做的 |
 |---|---|---|
-| `git:github.com/BeYourDreams/pi-dsh-pet` | 桌面宠物：Electron 透明浮窗 + 91 个 WebM 动画 | **必须 `pi install`**（光 `npm i -g` 不加载）；上游扩展用 object form 屏蔽（[配置 §3.3](./docs/配置.md)）；**写 `extensions/pi-dsh-pet.json`** |
+| `git:github.com/BeYourDreams/pi-dsh-pet` | 桌面宠物：Electron 透明浮窗 + 91 个 WebM 动画 | **必须 `pi install`**（光 `npm i -g` 不加载）；上游扩展用 object form 屏蔽（[配置 §3.3](./docs/配置.md)）；**写 `extensions/pi-dsh-pet.json`**；**先设 `ELECTRON_MIRROR`**（§2.1），否则首次开窗下不动 Electron |
 | `git:github.com/BeYourDreams/pi-one-ui` | 状态栏 / 主题增强（`/colors`、`pi-one-ui.json`） | **走 git 不走 npm**（npm 0.9.1 主题过不了 pi 严格 schema）；**写 `pi-one-ui.json` 的 `colors.cwd`**（[配置 §3.8](./docs/配置.md)） |
 
 **本地 fork 1 个**（不随 `pi update --extensions` 升级；改动记录见 [vendor/pi-reflag/UPSTREAM.md](./vendor/pi-reflag/UPSTREAM.md)）：
@@ -145,6 +145,9 @@ done
 
 # ② git 源 2 个，单独串行装
 # 宠物先 remove 旧的 npm 源 / 本地源，否则两份并存各加载一次（[配置 §3.3](./docs/配置.md)）
+# 源码版靠 npx 拉 Electron：默认从 GitHub 下会 fetch failed，留下坏缓存 → 窗每 20s 重开
+# 用户级设一次镜像即可，重启 pi 生效（别写 ~/.npmrc 的 electron_mirror：npm 报 unknown config）
+setx ELECTRON_MIRROR "https://npmmirror.com/mirrors/electron/"
 pi install git:github.com/BeYourDreams/pi-dsh-pet
 # pi-one-ui 走 git 不走 npm：npm 包 0.9.1 的内置主题过不了 pi 严格 schema
 pi install git:github.com/BeYourDreams/pi-one-ui
@@ -214,7 +217,7 @@ pi list                                # 升完核一遍实际版本
 > **升 `pi` 本体（`pi update --all`）或重装依赖会覆盖 `~/.pi/agent/node_modules` 里的补丁**：`fix-proper-lockfile-proxy.mjs`（防 jiti Proxy 崩 pi，[CHANGELOG §7.14](./CHANGELOG.md)）会被冲掉，升完重跑一次即可（`node fix-proper-lockfile-proxy.mjs --check` 只体检）。
 > **`pi update npm:<包>` / 重装那个包会连它目录里的补丁一起冲掉**：`fix-pi-one-ui-theme.mjs` 打在 `npm/node_modules/pi-one-ui/themes/*.json` 上的补丁同理（[CHANGELOG §7.26](./CHANGELOG.md)），升完按 [体检与排障 §8](./docs/体检排障.md) 表重跑。
 
-> `pi-dsh-pet` 换 git 源后 **`pi update` 只拉增量**（clone 就带 `assets/thumb`，91 个 WebM）；只有第一次 `/pet` 要下 Electron ≈100MB。
+> `pi-dsh-pet` 换 git 源后 **`pi update` 只拉增量**（clone 就带 `assets/thumb`，91 个 WebM）；只有第一次开窗要下 Electron ≈100MB。修复已写进**用户环境变量**：`ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`（`setx ELECTRON_MIRROR "https://npmmirror.com/mirrors/electron/"`），npx 的 install 脚本会直接读它；换机/清缓存后照设一次，**重启 pi 生效**。不要写在 `~/.npmrc` 的 `electron_mirror` 里：npm 会报 unknown config 且下个大版本可能不再透传。
 
 **升完必须验收两件事**：① `node fix-proper-lockfile-proxy.mjs --check` 为 exit 0（补丁没被冲掉）；② `pi --no-session -p "reply with: ok"` 里 `extension_error` 0、工具集没变（[token 优化 §6.4](./docs/token优化.md) 基线 5 个 / 5664B）。
 
