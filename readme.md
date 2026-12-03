@@ -158,7 +158,7 @@ pi install git:github.com/BeYourDreams/pi-dsh-pet
 pi install git:github.com/BeYourDreams/pi-one-ui
 
 # ③ 本地 fork（替代已卸的 npm:@piotr-oles/pi-reflag；本地包不装依赖，自带 web-tree-sitter）
-pi install "D:/AI/pi插件安装清单/vendor/pi-reflag"
+pi install "D:/AI/pi-extensions/vendor/pi-reflag"
 
 # ④ 本地扩展（pi-pet-autostart.ts 宠物默认常驻）
 node install-local-extensions.mjs

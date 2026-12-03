@@ -53,7 +53,7 @@
       "extensions": []
     },
     "git:github.com/BeYourDreams/pi-one-ui",
-    "D:\\AI\\pi插件安装清单\\vendor\\pi-reflag",
+    "D:\\AI\\pi-extensions\\vendor\\pi-reflag",
     "npm:pi-agent-desktop"
   ],
   "defaultTools": [
