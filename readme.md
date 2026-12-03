@@ -13,11 +13,11 @@
 
 > 要查某个包为什么被卸、某次体检的原始输出，去 CHANGELOG 找对应日期。
 
-## 1. 清单（在用 8 个扩展 = 5 npm + 2 git + 1 本地 fork）
+## 1. 清单（在用 9 个扩展 = 6 npm + 2 git + 1 本地 fork）
 
 ```
 npm: pi-tps · pi-cache-guardian · pi-prefix-stabilizer · @aboutlo/pi-smart-edit
-      @xynogen/pix-optimizer
+      @xynogen/pix-optimizer · pi-agent-desktop
 git: github.com/BeYourDreams/pi-dsh-pet（扩展被屏蔽） · pi-one-ui
 本地: vendor/pi-reflag（本地 fork，替代 npm:@piotr-oles/pi-reflag）
 ```
@@ -34,7 +34,7 @@ execSync("pi list",{encoding:"utf8"}).split("\n").filter(l=>/^  \S/.test(l)).map
 
 ### 1.1 装什么（先装，装完先跑一次冒烟）
 
-**npm 源 5 个**：
+**npm 源 6 个**：
 
 | 包 | 作用 | 装完要做的 |
 |---|---|---|
@@ -43,6 +43,7 @@ execSync("pi list",{encoding:"utf8"}).split("\n").filter(l=>/^  \S/.test(l)).map
 | `npm:pi-prefix-stabilizer` | 系统提示词前缀稳定 + 漂移检测 | 无；**当前无顺序约束**（§2.2） |
 | `npm:@aboutlo/pi-smart-edit` | 覆盖内建 `edit`，容忍引号/空白不匹配 | 无；`edit` 归它，匹配走「精确 → NFKC 归一化行」（[配置 §3.6](./docs/配置.md)） |
 | `npm:@xynogen/pix-optimizer` | **压缩三合一**：caveman（输出，ASD-STE100 四档）+ ponytail（做法，YAGNI 三档）+ RTK（输入，bash 命令改写） | **写 `~/.pi/agent/pix.json`**（[配置 §3.5](./docs/配置.md)）；本机三档全 ultra。不注册工具，唯一入口 `/optimizer` 交互面板；RTK 首次加载自动下二进制到 `~/.pi/agent/bin` |
+| `npm:pi-agent-desktop` | 用**无障碍树**操作 Windows 桌面应用（snapshot → 对 ref act → verify），ref 动作**不抢前台、不动鼠标** | **前置 `npm install -g agent-desktop`**（§2.1 ⓪：Vercel 的 CLI，扩展自己不带）；14 个 `desktop_*` 全走懒加载（[工具归属 §4](./docs/工具归属.md)）；本机 `images.blockImages` 挡住截图回传（[配置 §3.9](./docs/配置.md)） |
 
 **git 源 2 个**（都必须串行 `pi install`，且先 `pi remove` 掉旧的 npm/本地路同源条目）：
 
@@ -134,12 +135,16 @@ node install-project-config.mjs    # 名单同步到 ~/.pi/agent/AGENTS.md
 
 ### 2.1 顺序循环
 
-**`pi install` 一次只写一条注册，绝不能并行**（并行会竞写 `settings.json` 丢包）。照序跑，**目标 = `pi list` 8 条（5 npm + 2 git + 1 本地 fork）**：
+**`pi install` 一次只写一条注册，绝不能并行**（并行会竞写 `settings.json` 丢包）。照序跑，**目标 = `pi list` 9 条（6 npm + 2 git + 1 本地 fork）**：
 
 ```bash
-# ① npm 源 5 个（循环里少一个就少装一个）
+# ⓪ pi-agent-desktop 的前置：它包的是 Vercel 的 agent-desktop CLI（32MB，扩展自身不含二进制、也不含 UIA 实现）
+# 扩展按 `npm prefix -g` 直接解析 node_modules/agent-desktop/bin/agent-desktop-win32-<arch>.exe，**不依赖 PATH**
+npm install -g agent-desktop
+
+# ① npm 源 6 个（循环里少一个就少装一个）
 for p in pi-tps pi-cache-guardian pi-prefix-stabilizer \
-         @aboutlo/pi-smart-edit @xynogen/pix-optimizer; do
+         @aboutlo/pi-smart-edit @xynogen/pix-optimizer pi-agent-desktop; do
   pi install "npm:$p" || echo "[失败] $p"
 done
 
@@ -190,7 +195,7 @@ node install-project-config.mjs
 >
 > 若 `pi update --extensions` 也超时，同一改写继续生效（git 源的 update 就是 git pull）；装完即可 `/reload`。
 
-**装完自查**：`pi list` 应见 **8 个扩展（5 npm + 2 git + 1 本地 fork）**，且 `git:github.com/BeYourDreams/pi-dsh-pet` 那行带 `(filtered)`（[配置 §3.3](./docs/配置.md)）。不是 8 条就是漏装/多装，回头查。
+**装完自查**：`pi list` 应见 **9 个扩展（6 npm + 2 git + 1 本地 fork）**，且 `git:github.com/BeYourDreams/pi-dsh-pet` 那行带 `(filtered)`（[配置 §3.3](./docs/配置.md)）。不是 9 条就是漏装/多装，回头查。
 
 ### 2.2 硬顺序约束
 
@@ -230,6 +235,8 @@ pi remove npm:<包名>
 ```
 
 卸载后同步删掉只为它存在的配置（例：`pi-footer-template` 卸载时连带删 `~/.pi/agent/pi-one-ui.json`），否则留下死配置。
+
+`npm:pi-agent-desktop` 还要 `npm uninstall -g agent-desktop`：全局 CLI 不在 `pi remove` 的管辖范围（32MB）。
 
 ---
 

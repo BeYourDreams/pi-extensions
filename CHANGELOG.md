@@ -1,3 +1,15 @@
+## 2026-12-03 装 pi-agent-desktop（无障碍树驱动 Windows 桌面，不抢前台）
+
+- `pi install npm:pi-agent-desktop`（0.1.1，deps: none，1.3MB）；**前置** `npm install -g agent-desktop`（1.4.0，≈32MB，Vercel 的 CLI —— 扩展只是包它，自身不含 UIA 实现）。清单 8 → **9 个扩展（6 npm + 2 git + 1 本地 fork）**。
+- **不抢前台的实测依据**：ref 动作走 UI Automation 按元素寻址，不经 `SetForegroundWindow`、不合成鼠标/键盘，目标窗口可以在背后、被盖住；`bin/winwin.exe`（`src/winwin.cs`，postinstall 用自带 `csc.exe` 现编，本机已重建）把 `restore`/`move`/`resize` 换成 `SW_SHOWNOACTIVATE`/`SWP_NOACTIVATE`/`SetWindowPlacement`。每次调用回报 `focus_unchanged`，`desktop_window {action:"foreground"}` 用来核对而不是相信。
+- 会抢前台的只有 `focus` / `maximize` / `launch` / 开 shell surface，以及 helper 缺席时的 restore/move/resize 退路：这些必须 `allow_focus: true`，否则 `FOCUS_DENIED`。`AGENT_DESKTOP_ALLOW_FOCUS=1` 能全局放行，**本机不设**。
+- 实测：`agent-desktop status` → `accessibility: granted` / `automation: not_required` / `screen_recording: not_required`，Windows 交互会话内不用开任何权限；`winwin.exe foreground` 回 `{"handle":"0x002003F4","title":"fastpwd [ master ? ]"}`，即当前 pi 终端，检查本身没换前台。
+- 14 个 `desktop_*` 全不在 `defaultTools` → 注册但 lazy 隐藏；实测新会话 `searchTools("desktop")` 一次捞回全部 14 个，默认 wire 上 0 声明，首字 token 不动（[工具归属 §4](./docs/工具归属.md)）。
+- 本机坑：`images.blockImages: true` 让 `desktop_screenshot` 的 PNG 进不了模型，只剩 `path`；要看界面走无障碍树，或 `return_image: false` 存文件给人看（[配置 §3.9](./docs/配置.md)）。
+- **复核实测（同日）**：`status` 三态、`FOCUS_DENIED` 三门（`maximize` / `launch` / `headed`，拒绝前后前台句柄一致）、`desktop_window {action:"move"}` 的 `no_activate:true` + `focus_unchanged:true`、后台窗口 `snapshot` / `find` / `query` / `wait` / `screenshot {return_image:false}`（`PrintWindow/PW_RENDERFULLCONTENT`）全部符合预期。两处口径要改，见 [配置 §3.9](./docs/配置.md) 与 [体检排障 §8.2](./docs/体检排障.md)：① 「加大 `timeout_ms`」对 Chromium 窗口**无效** —— `desktop_snapshot` 不转发 `--timeout-ms`，观测上限恒 3000ms，`identity_unproven` 的树上 ref 一律 `AMBIGUOUS_TARGET`；② 从 `bash` 手调 CLI 做 snapshot 报 `lease_directory_untrusted`（只读 `status` 能过），只能走 `desktop_*`。`set-value` 写路径**未实测**——不打算动用户窗口内容，微信那棵树也没暴露 textfield。
+- 上游小刺：`GUIDELINES` / `FOCUS_DENIED` 文案硬编码作者名（「stop and ask Apo」）。功能无关，要洗得建 vendor fork，暂不办。
+- 同步：`config/agent/settings.json`（canonical，含 `packages` 新条目 + `extensionChangelogVersions`）；`install-project-config.mjs --check`、`install-local-extensions.mjs --check`、`check-readme-tables.mjs` 均 exit 0；`pi --no-session -p ok`、`pi --tui-mode regular < /dev/null` exit 0、无 `extension_error`。
+
 ## 2026-11-30 自动更新间隔 6h/12h → 10 分钟
 
 - 两个配置的 `checkIntervalHours` 改名 `checkIntervalMinutes`，值统一 10；代码默认值同步为 10 分钟。启动节流也从 5 分钟改为 10 分钟，与更新间隔一致：新会话每 10 分钟最多触发一次检查/更新。

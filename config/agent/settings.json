@@ -53,7 +53,8 @@
       "extensions": []
     },
     "git:github.com/BeYourDreams/pi-one-ui",
-    "D:\\AI\\pi插件安装清单\\vendor\\pi-reflag"
+    "D:\\AI\\pi插件安装清单\\vendor\\pi-reflag",
+    "npm:pi-agent-desktop"
   ],
   "defaultTools": [
     "read",
@@ -71,7 +72,8 @@
     "{\"source\":\"npm:pi-agent-browser-native\",\"scope\":\"user\"}": "0.9.16",
     "{\"source\":\"npm:@bacnh85/pi-checkpoint\",\"scope\":\"user\"}": "0.1.9",
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.46.0",
-    "{\"source\":\"git:github.com/BeYourDreams/pi-one-ui\",\"scope\":\"user\"}": "0.9.2"
+    "{\"source\":\"git:github.com/BeYourDreams/pi-one-ui\",\"scope\":\"user\"}": "0.9.2",
+    "{\"source\":\"npm:pi-agent-desktop\",\"scope\":\"user\"}": "0.1.1"
   },
   "notices": {
     "cacheMisses": true,
